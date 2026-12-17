@@ -93,6 +93,19 @@ public abstract class IntegrationTest {
         };
     }
 
+    /**
+     * Inserts an active booking directly, bypassing the booking rules (times with offset, e.g.
+     * "2027-03-02T10:00+01:00"). The database constraints still apply.
+     */
+    protected long insertBooking(long roomId, User user, String title, String start, String end) {
+        return jdbc.queryForObject(
+                """
+                INSERT INTO bookings (room_id, user_id, title, attendees, start_at, end_at)
+                VALUES (?, ?, ?, 1, ?::timestamptz, ?::timestamptz) RETURNING id
+                """,
+                Long.class, roomId, user.getId(), title, start, end);
+    }
+
     protected AuthUser principal(User user) {
         return AuthUser.from(user);
     }

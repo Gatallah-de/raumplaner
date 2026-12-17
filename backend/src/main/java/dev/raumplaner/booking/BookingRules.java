@@ -12,6 +12,7 @@ import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
@@ -93,16 +94,19 @@ public class BookingRules {
 
     /** Monday 00:00 to next Monday 00:00 in campus time, around the given instant (DST-safe). */
     public Week campusWeek(Instant instant) {
-        LocalDate monday = instant.atZone(properties.campusZone())
-                .toLocalDate()
-                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        return new Week(
-                monday.atStartOfDay(properties.campusZone()).toInstant(),
-                monday.plusWeeks(1).atStartOfDay(properties.campusZone()).toInstant());
+        return campusWeek(instant.atZone(properties.campusZone()).toLocalDate());
     }
 
-    /** Half-open interval [from, to). */
-    public record Week(Instant from, Instant to) {}
+    /** The campus week containing the given date. */
+    public Week campusWeek(LocalDate date) {
+        ZoneId zone = properties.campusZone();
+        LocalDate monday = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        return new Week(
+                monday, monday.atStartOfDay(zone).toInstant(), monday.plusWeeks(1).atStartOfDay(zone).toInstant());
+    }
+
+    /** Half-open interval [from, to) of the week starting on {@code monday}. */
+    public record Week(LocalDate monday, Instant from, Instant to) {}
 
     private boolean onGrid(ZonedDateTime time) {
         return time.getSecond() == 0 && time.getNano() == 0 && time.getMinute() % config.slotMinutes() == 0;

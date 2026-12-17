@@ -10,8 +10,6 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface RoomRepository extends JpaRepository<Room, Long> {
 
-    List<Room> findByActiveTrueOrderByNameAsc();
-
     List<Room> findAllByOrderByNameAsc();
 
     /** True if another room (not {@code excludeId}) already uses this name, ignoring case. */

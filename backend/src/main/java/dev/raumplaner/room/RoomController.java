@@ -1,6 +1,7 @@
 package dev.raumplaner.room;
 
 import dev.raumplaner.auth.AuthUser;
+import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,9 +18,10 @@ class RoomController {
         this.roomService = roomService;
     }
 
+    /** Active rooms, optionally filtered; see {@link RoomSearchQuery}. */
     @GetMapping("/api/rooms")
-    List<RoomResponse> list() {
-        return roomService.listActive();
+    List<RoomResponse> search(@Valid RoomSearchQuery query) {
+        return roomService.search(query);
     }
 
     @GetMapping("/api/rooms/{id}")

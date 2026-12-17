@@ -1,8 +1,12 @@
 package dev.raumplaner.room;
 
 import dev.raumplaner.common.error.ApiException;
+import dev.raumplaner.common.config.RaumplanerProperties;
 import dev.raumplaner.common.error.ApiFieldError;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.Comparator;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -19,17 +23,62 @@ public class RoomService {
 
     private final RoomRepository rooms;
     private final EquipmentRepository equipment;
+    private final RoomSearch search;
     private final Clock clock;
+    private final ZoneId campusZone;
 
-    public RoomService(RoomRepository rooms, EquipmentRepository equipment, Clock clock) {
+    public RoomService(
+            RoomRepository rooms,
+            EquipmentRepository equipment,
+            RoomSearch search,
+            Clock clock,
+            RaumplanerProperties properties) {
         this.rooms = rooms;
         this.equipment = equipment;
+        this.search = search;
         this.clock = clock;
+        this.campusZone = properties.campusZone();
     }
 
+    /** Active rooms matching all given filters, ordered by name. */
     @Transactional(readOnly = true)
-    public List<RoomResponse> listActive() {
-        return rooms.findByActiveTrueOrderByNameAsc().stream().map(RoomResponse::from).toList();
+    public List<RoomResponse> search(RoomSearchQuery query) {
+        List<ApiFieldError> errors = new ArrayList<>();
+        Instant freeFrom = null;
+        Instant freeTo = null;
+        if (query.hasTimeWindow()) {
+            if (query.date() == null) {
+                errors.add(new ApiFieldError("date", "is required when searching by time"));
+            }
+            if (query.from() == null) {
+                errors.add(new ApiFieldError("from", "is required when searching by time"));
+            }
+            if (query.to() == null) {
+                errors.add(new ApiFieldError("to", "is required when searching by time"));
+            }
+            if (query.from() != null && query.to() != null && !query.to().isAfter(query.from())) {
+                errors.add(new ApiFieldError("to", "must be after from"));
+            }
+            if (errors.isEmpty()) {
+                freeFrom = query.date().atTime(query.from()).atZone(campusZone).toInstant();
+                freeTo = query.date().atTime(query.to()).atZone(campusZone).toInstant();
+            }
+        }
+        List<String> known = equipment.findByCodeIn(query.equipment()).stream().map(Equipment::getCode).toList();
+        for (String code : query.equipment()) {
+            if (!known.contains(code)) {
+                errors.add(new ApiFieldError("equipment", "unknown equipment code '" + code + "'"));
+            }
+        }
+        if (!errors.isEmpty()) {
+            throw ApiException.validation(errors);
+        }
+
+        List<Long> ids = search.findIds(query.minCapacity(), query.type(), query.equipment(), freeFrom, freeTo);
+        return rooms.findAllById(ids).stream()
+                .sorted(Comparator.comparing(Room::getName, String.CASE_INSENSITIVE_ORDER))
+                .map(RoomResponse::from)
+                .toList();
     }
 
     @Transactional(readOnly = true)

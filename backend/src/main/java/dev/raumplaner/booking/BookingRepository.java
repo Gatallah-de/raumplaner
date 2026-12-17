@@ -33,6 +33,15 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             """)
     List<Booking> findPast(Long userId, Instant now, Limit limit);
 
+    /** Active bookings of a room that overlap [from, to), in time order. */
+    @Query("""
+            select b from Booking b join fetch b.user
+            where b.room.id = :roomId and b.status = dev.raumplaner.booking.BookingStatus.ACTIVE
+              and b.startAt < :to and b.endAt > :from
+            order by b.startAt
+            """)
+    List<Booking> findActiveInRoomBetween(Long roomId, Instant from, Instant to);
+
     /**
      * Serializes booking creation per user for the rest of the transaction, so parallel requests
      * cannot all pass the weekly-limit check before any of them is saved.

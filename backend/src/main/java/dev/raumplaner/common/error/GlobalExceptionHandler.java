@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.exc.MismatchedInputException;
@@ -34,6 +36,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     public static final String CODE = "code";
     public static final String ERRORS = "errors";
+
+    private static final String INVALID_VALUE = "has an invalid value";
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
@@ -64,7 +68,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         List<ApiFieldError> errors = new ArrayList<>();
         for (FieldError fe : ex.getBindingResult().getFieldErrors()) {
-            errors.add(new ApiFieldError(fe.getField(), fe.getDefaultMessage()));
+            // A binding failure (e.g. "date=abc") carries a long conversion message; keep it short.
+            String message = fe.isBindingFailure() ? INVALID_VALUE : fe.getDefaultMessage();
+            errors.add(new ApiFieldError(fe.getField(), message));
         }
         ex.getBindingResult()
                 .getGlobalErrors()
@@ -89,12 +95,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpMessageNotReadableException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         // A value of the wrong type (e.g. an unknown enum constant) is reported like a validation error.
         if (ex.getCause() instanceof MismatchedInputException mismatch && !mismatch.getPath().isEmpty()) {
-            return validationProblem(List.of(new ApiFieldError(jsonPath(mismatch), "has an invalid value")));
+            return validationProblem(List.of(new ApiFieldError(jsonPath(mismatch), INVALID_VALUE)));
         }
         ProblemDetail body = ProblemDetail.forStatusAndDetail(
                 HttpStatus.BAD_REQUEST, "Request body is missing or is not valid JSON");
         body.setProperty(CODE, "MALFORMED_REQUEST");
         return ResponseEntity.badRequest().body(body);
+    }
+
+    /** A single query or path parameter of the wrong type, e.g. {@code ?start=abc}. */
+    @Override
+    protected ResponseEntity<Object> handleTypeMismatch(
+            TypeMismatchException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        String field = ex instanceof MethodArgumentTypeMismatchException m ? m.getName() : ex.getPropertyName();
+        return validationProblem(List.of(new ApiFieldError(field, INVALID_VALUE)));
     }
 
     /** "equipment[0].code" style path of the offending JSON value. */

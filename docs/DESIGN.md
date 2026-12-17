@@ -71,9 +71,9 @@ All errors use **RFC 9457 Problem Details** plus `code` and, for validation erro
 | POST | `/api/auth/login` · `/api/auth/logout` | public / logged in |
 | GET | `/api/auth/me` | logged in |
 | GET | `/api/auth/csrf` – sets the `XSRF-TOKEN` cookie, returns header name and token | public |
-| GET | `/api/rooms?date=&from=&to=&minCapacity=&equipment=PROJECTOR,WHITEBOARD&type=` – only rooms free in that window | logged in |
+| GET | `/api/rooms?date=&from=&to=&minCapacity=&equipment=PROJECTOR,WHITEBOARD&type=` – active rooms; all filters optional; `date`+`from`+`to` (campus time, `HH:mm`) go together and keep only rooms free in that window; equipment = must have all | logged in |
 | GET | `/api/rooms/{id}` · `/api/equipment` | logged in |
-| GET | `/api/rooms/{id}/week?start=YYYY-MM-DD` – other people's booking titles hidden unless admin | logged in |
+| GET | `/api/rooms/{id}/week?start=YYYY-MM-DD` – the Monday–Sunday campus week containing `start` (default: this week); for other people's bookings only the times are shown, unless admin | logged in |
 | POST | `/api/bookings` | logged in |
 | GET | `/api/bookings/mine?scope=upcoming\|past` | logged in |
 | DELETE | `/api/bookings/{id}` (cancel) | owner or admin |
