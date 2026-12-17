@@ -1,5 +1,6 @@
 package dev.raumplaner.common.error;
 
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
@@ -21,6 +22,14 @@ public class ApiException extends ErrorResponseException {
 
     public String getCode() {
         return code;
+    }
+
+    /** Same shape as bean-validation errors, for checks that need the database (e.g. unknown codes). */
+    public static ApiException validation(List<ApiFieldError> errors) {
+        ApiException ex = new ApiException(
+                HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Validation failed", "Request validation failed");
+        ex.getBody().setProperty(GlobalExceptionHandler.ERRORS, errors);
+        return ex;
     }
 
     public static ApiException conflict(String code, String detail) {

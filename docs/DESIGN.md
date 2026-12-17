@@ -37,6 +37,9 @@ bookings        id, room_id, user_id, title, attendees, start_at, end_at (timest
 - **Back-to-back bookings are allowed:** ranges are half-open (`[)`), so 10:00–11:00 and
   11:00–12:00 do not overlap.
 - **Cancelled bookings are kept** as history; their slot can be booked again.
+- **Rooms are never deleted**, only deactivated, so past bookings keep their room. Deactivated rooms
+  are invisible to non-admins. Room names are unique ignoring case (unique index on `lower(name)`).
+- **Equipment** is reference data seeded by a migration; it is not editable through the API.
 - **Weekly limit under concurrency:** a per-user transaction lock (`pg_advisory_xact_lock(user_id)`)
   is held while the limit is checked and the booking inserted.
 - **Time:** stored in UTC. Week view and opening hours use the campus time zone (`Europe/Berlin`,
@@ -64,7 +67,9 @@ All errors use **RFC 9457 Problem Details** plus `code` and, for validation erro
 | POST | `/api/bookings` | logged in |
 | GET | `/api/bookings/mine?scope=upcoming\|past` | logged in |
 | DELETE | `/api/bookings/{id}` (cancel) | owner or admin |
-| POST/PUT/DELETE | `/api/admin/rooms[/{id}]` (delete = deactivate) | admin |
+| GET | `/api/admin/rooms` – all rooms, including deactivated ones | admin |
+| POST/PUT/DELETE | `/api/admin/rooms[/{id}]` (PUT replaces all fields incl. equipment; DELETE = deactivate) | admin |
+| POST | `/api/admin/rooms/{id}/reactivate` | admin |
 | GET | `/actuator/health` | public |
 
 ## Authentication

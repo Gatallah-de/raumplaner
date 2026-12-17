@@ -22,12 +22,16 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /**
  * Base class for tests against the full application and a real PostgreSQL. All subclasses share
- * one Spring context and one database container; every table is emptied before each test.
+ * one Spring context and one database container; every table except reference data seeded by
+ * migrations (see KEEP_TABLES) is emptied before each test.
  */
 @SpringBootTest(properties = "raumplaner.bcrypt-strength=4")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 public abstract class IntegrationTest {
+
+    /** Filled by Flyway migrations, not by tests. */
+    private static final String KEEP_TABLES = "'flyway_schema_history', 'equipment'";
 
     @Autowired
     protected MockMvc mvc;
@@ -45,10 +49,10 @@ public abstract class IntegrationTest {
     void cleanDatabase() {
         String tables = jdbc.queryForObject(
                 """
-                SELECT string_agg(format('%I', tablename), ', ')
+                SELECT string_agg(format('%%I', tablename), ', ')
                 FROM pg_tables
-                WHERE schemaname = 'public' AND tablename <> 'flyway_schema_history'
-                """,
+                WHERE schemaname = 'public' AND tablename NOT IN (%s)
+                """.formatted(KEEP_TABLES),
                 String.class);
         if (tables != null) {
             jdbc.execute("TRUNCATE " + tables + " RESTART IDENTITY CASCADE");
