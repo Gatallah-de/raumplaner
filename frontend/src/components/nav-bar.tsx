@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "./auth-provider";
@@ -17,7 +18,6 @@ export const NAV_ITEMS: NavItem[] = [
 
 export function NavBar() {
   const auth = useAuth();
-  const pathname = usePathname();
   const router = useRouter();
 
   async function handleLogout() {
@@ -37,13 +37,11 @@ export function NavBar() {
             <ul className="flex flex-1 flex-wrap gap-4 text-sm">
               {NAV_ITEMS.filter((item) => !item.roles || item.roles.includes(auth.user.role)).map((item) => (
                 <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    aria-current={pathname === item.href ? "page" : undefined}
-                    className="text-zinc-600 hover:text-zinc-950 aria-[current=page]:font-medium aria-[current=page]:text-zinc-950 dark:text-zinc-400 dark:hover:text-white dark:aria-[current=page]:text-white"
-                  >
-                    {item.label}
-                  </Link>
+                  {/* The current path is request data on dynamic routes (/rooms/[id]), so only the
+                      "current page" mark waits for it; the link itself is part of the static shell. */}
+                  <Suspense fallback={<NavLink href={item.href} label={item.label} current={false} />}>
+                    <CurrentAwareNavLink href={item.href} label={item.label} />
+                  </Suspense>
                 </li>
               ))}
             </ul>
@@ -77,5 +75,21 @@ export function NavBar() {
         )}
       </nav>
     </header>
+  );
+}
+
+function CurrentAwareNavLink({ href, label }: { href: string; label: string }) {
+  return <NavLink href={href} label={label} current={usePathname() === href} />;
+}
+
+function NavLink({ href, label, current }: { href: string; label: string; current: boolean }) {
+  return (
+    <Link
+      href={href}
+      aria-current={current ? "page" : undefined}
+      className="text-zinc-600 hover:text-zinc-950 aria-[current=page]:font-medium aria-[current=page]:text-zinc-950 dark:text-zinc-400 dark:hover:text-white dark:aria-[current=page]:text-white"
+    >
+      {label}
+    </Link>
   );
 }

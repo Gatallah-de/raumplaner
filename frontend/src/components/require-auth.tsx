@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import type { ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useAuth } from "./auth-provider";
 import type { Role } from "@/lib/auth";
 
@@ -14,13 +14,15 @@ import type { Role } from "@/lib/auth";
 export function RequireAuth({ roles, children }: { roles?: Role[]; children: ReactNode }) {
   const auth = useAuth();
   const router = useRouter();
-  const pathname = usePathname();
 
   useEffect(() => {
     if (auth.status === "anonymous") {
-      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+      // Read in the effect (browser only), not with usePathname(): that would make every page
+      // using this guard wait for request data. Keeps the query too, e.g. a search's filters.
+      const here = window.location.pathname + window.location.search;
+      router.replace(`/login?next=${encodeURIComponent(here)}`);
     }
-  }, [auth.status, pathname, router]);
+  }, [auth.status, router]);
 
   if (auth.status !== "authenticated") {
     return <p className="text-zinc-500" role="status">Loading…</p>;

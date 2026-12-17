@@ -5,11 +5,14 @@ import { navigation } from "@/test/navigation-mock";
 import { ADMIN, STUDENT, renderWithAuth } from "@/test/render";
 
 describe("RequireAuth", () => {
-  it("sends visitors to the login page and back afterwards", async () => {
-    navigation.pathname = "/admin/rooms";
+  it("sends visitors to the login page and back afterwards, query included", async () => {
+    window.history.pushState({}, "", "/rooms/1?week=2027-03-01");
     renderWithAuth(<RequireAuth>secret</RequireAuth>, { user: null });
 
-    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith("/login?next=%2Fadmin%2Frooms"));
+    await waitFor(() =>
+      expect(navigation.router.replace).toHaveBeenCalledWith("/login?next=%2Frooms%2F1%3Fweek%3D2027-03-01"),
+    );
+    window.history.pushState({}, "", "/");
     expect(screen.queryByText("secret")).not.toBeInTheDocument();
   });
 
