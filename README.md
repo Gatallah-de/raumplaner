@@ -37,7 +37,7 @@ A room booking system for a university: find a free room, book it, see the week 
   session ID renewed on login, login rate limiting per account and per IP, no secrets in the repo.
 - **Time zones done properly:** UTC in the database, campus time in rules and UI, tested across
   both daylight-saving switches.
-- **Tests at every level:** 128 backend tests against a real PostgreSQL (Testcontainers), 95
+- **Tests at every level:** 131 backend tests against a real PostgreSQL (Testcontainers), 95
   frontend component tests (Vitest, Testing Library) and Playwright smoke tests against the full
   Docker stack, all in CI.
 
@@ -105,8 +105,8 @@ DEMO_PASSWORD=<your demo password> npm run e2e
 ```
 
 The smoke tests log in, search, book and cancel in a real browser, and check the admin pages.
-They come from one IP, so a run that fails five logins locks that IP for 15 minutes; restarting
-the backend clears it.
+They come from one IP, so 30 failed logins across runs within 15 minutes lock that IP (five lock
+an account); restarting the backend clears it.
 
 ## How it works
 
@@ -117,8 +117,10 @@ the backend clears it.
 3. `POST /api/auth/login` with `{"email", "password"}` starts the session (`JSESSIONID`) and
    renews the CSRF token.
 
-Five failed logins for one account, or from one IP, within 15 minutes lock that account or IP for
-15 minutes (`429 LOGIN_LOCKED` with `Retry-After`), whether or not the account exists. The counters
+Five failed logins for one account, or 30 from one IP, within 15 minutes lock that account or IP
+for 15 minutes (`429 LOGIN_LOCKED` with `Retry-After`), whether or not the account exists. The IP
+limit is higher because a whole campus network can share one address; [DESIGN.md](docs/DESIGN.md#trade-off-why-the-ip-limit-is-higher-than-the-account-limit)
+explains the trade-off. The counters
 live in memory: fine for one backend instance, but several instances would need a shared store.
 
 **Errors.** For example `{"status": 401, "code": "INVALID_CREDENTIALS", "detail": "Invalid email

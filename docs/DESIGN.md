@@ -68,7 +68,7 @@ All errors use **RFC 9457 Problem Details** plus `code` and, for validation erro
 | Method | Path | Access |
 |---|---|---|
 | POST | `/api/auth/register` (always creates a STUDENT) | public |
-| POST | `/api/auth/login` · `/api/auth/logout` – 5 failed logins for one account or from one IP within 15 min lock it for 15 min (429 `LOGIN_LOCKED`, `Retry-After`) | public / logged in |
+| POST | `/api/auth/login` · `/api/auth/logout` – 5 failed logins for one account, or 30 from one IP, within 15 min lock it for 15 min (429 `LOGIN_LOCKED`, `Retry-After`) | public / logged in |
 | GET | `/api/auth/me` | logged in |
 | GET | `/api/auth/csrf` – sets the `XSRF-TOKEN` cookie, returns header name and token | public |
 | GET | `/api/rooms?date=&from=&to=&minCapacity=&equipment=PROJECTOR,WHITEBOARD&type=` – active rooms; all filters optional; `date`+`from`+`to` (campus time, `HH:mm`) go together and keep only rooms free in that window; equipment = must have all | logged in |
@@ -89,11 +89,32 @@ All errors use **RFC 9457 Problem Details** plus `code` and, for validation erro
 - Session cookie (HttpOnly, SameSite=Lax) with Spring's cookie-based CSRF token.
 - Next.js proxies `/api/*` to the backend, so the browser sees one origin and no CORS is needed.
 - Roles are enforced in URL rules and `@PreAuthorize`; ownership is checked in the service layer.
-- Login rate limiting: 5 failed attempts per account and per client IP within 15 minutes lock that
-  account or IP for 15 minutes, even for the correct password, and for unknown accounts alike (so
-  the lock reveals nothing). A success clears the account's counter, not the IP's. In memory, so
-  per backend instance and reset by a restart. The client IP comes from `X-Real-IP`, which the
-  nginx proxy overwrites and the backend trusts only from internal addresses.
+- Login rate limiting: 5 failed attempts for one account, or 30 from one client IP, within 15
+  minutes lock that account or IP for 15 minutes, even for the correct password, and for unknown
+  accounts alike (so the lock reveals nothing). A success clears the account's counter, not the
+  IP's. In memory, so per backend instance and reset by a restart. The client IP comes from
+  `X-Real-IP`, which the nginx proxy overwrites and the backend trusts only from internal
+  addresses. The limits are settings (`raumplaner.login.*`).
+
+### Trade-off: why the IP limit is higher than the account limit
+
+On a campus, hundreds of people can share one public IP (eduroam, the library, a NAT). With 5 per
+IP, five mistyped passwords anywhere on that network would lock everyone there out for 15
+minutes, and anyone could do that on purpose. So the two limits do different jobs:
+
+- **Per account (5):** stops guessing one person's password. Five guesses per 15 minutes is about
+  480 a day, far too few for any reasonable password. The cost: anyone who knows an email address
+  can lock that account for 15 minutes by failing five times. It unlocks by itself, there is no
+  admin step, and the attacker has to keep it up to keep the person out.
+- **Per IP (30):** stops trying many accounts from one place (password spraying), e.g. one common
+  password against every account. 30 allows about six people on one network to each mistype their
+  password four times in 15 minutes without anyone being locked out. The cost: an attacker on a
+  single IP gets 30 guesses per 15 minutes spread over different accounts, and an attacker with
+  many IPs (a botnet) is only slowed down by the account limit.
+
+Stronger protection would need things beyond this project's scope: CAPTCHAs or growing delays
+instead of hard locks, checking passwords against breach lists, or single sign-on through the
+university's identity provider, which would replace this login entirely.
 - Demo data (users for each role, five rooms, a few bookings) is seeded only when
   `SEED_DEMO_DATA=true`; the demo password comes from the environment.
 

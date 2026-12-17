@@ -71,13 +71,25 @@ class LoginRateLimitIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void fiveFailuresFromOneIpLockThatIpForAllAccounts() throws Exception {
-        for (String email : new String[] {"a@example.com", "b@example.com", "c@example.com", "d@example.com", "e@example.com"}) {
-            login(email, "wrong password", "203.0.113.9").andExpect(status().isUnauthorized());
+    void thirtyFailuresFromOneIpLockThatIpForAllAccounts() throws Exception {
+        for (int i = 0; i < 29; i++) {
+            login("user" + i + "@example.com", "wrong password", "203.0.113.9").andExpect(status().isUnauthorized());
         }
+        // 29 failures from a shared IP: other people there can still log in.
+        login("sophie@example.com", PASSWORD, "203.0.113.9").andExpect(status().isOk());
 
-        login("sophie@example.com", PASSWORD, "203.0.113.9").andExpect(status().isTooManyRequests());
-        login("sophie@example.com", PASSWORD, "203.0.113.10").andExpect(status().isOk());
+        login("user29@example.com", "wrong password", "203.0.113.9").andExpect(status().isUnauthorized());
+        login("sam@example.com", PASSWORD, "203.0.113.9")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("LOGIN_LOCKED"));
+        login("sam@example.com", PASSWORD, "203.0.113.10").andExpect(status().isOk());
+    }
+
+    @Test
+    void oneAccountGuessedFromASharedIpIsLockedWithoutLockingTheIp() throws Exception {
+        failFiveTimes("sam@example.com", "203.0.113.1");
+        login("sam@example.com", PASSWORD, "203.0.113.1").andExpect(status().isTooManyRequests());
+        login("sophie@example.com", PASSWORD, "203.0.113.1").andExpect(status().isOk());
     }
 
     @Test

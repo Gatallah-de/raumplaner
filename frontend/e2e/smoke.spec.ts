@@ -55,8 +55,8 @@ test("a student cannot open room management; an admin can", async ({ page, brows
 });
 
 test("a wrong password shows an error", async ({ page }) => {
-  // One attempt only: five would lock this IP for 15 minutes (by design), and every e2e request
-  // comes from the same IP. The lock itself is tested in the backend and in login-form.test.tsx.
+  // One attempt only: every e2e request comes from the same IP, and failures there add up across
+  // runs towards the IP lock. The lock itself is tested in the backend and in login-form.test.tsx.
   await page.goto("/login");
   const form = page.getByRole("form", { name: "Log in" });
   await form.getByLabel("Email", { exact: true }).fill(`nobody-${Date.now()}@example.com`);

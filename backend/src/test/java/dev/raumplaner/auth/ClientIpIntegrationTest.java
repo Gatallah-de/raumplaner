@@ -54,7 +54,7 @@ class ClientIpIntegrationTest {
     @Test
     void theIpFromTheProxyHeaderIsTheOneThatGetsLocked() throws Exception {
         HttpClient client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 30; i++) {
             assertThat(login(client, "user" + i + "@example.com", "203.0.113.50")).isEqualTo(401);
         }
 

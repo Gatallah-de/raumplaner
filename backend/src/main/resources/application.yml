@@ -48,8 +48,11 @@ raumplaner:
   bcrypt-strength: 12
   cookie-secure: ${COOKIE_SECURE:false}
   login:
-    max-failures: 5          # failed logins per account and per client IP ...
-    lock-duration: 15m       # ... within this time lock that account/IP for this long
+    # Failed logins within lock-duration that lock the account / the client IP for lock-duration.
+    # Higher per IP: a campus network or NAT puts many people behind one address (see DESIGN.md).
+    max-failures-per-account: 5
+    max-failures-per-ip: 30
+    lock-duration: 15m
   booking:
     opens-at: "07:00"        # campus time
     closes-at: "22:00"

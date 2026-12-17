@@ -10,9 +10,11 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 /**
- * Counts failed logins per account (email) and per client IP. After {@code maxFailures} failures
- * within {@code lockDuration}, that account or IP is locked for {@code lockDuration}; while locked,
- * even the correct password is refused, otherwise the lock would not slow down guessing.
+ * Counts failed logins per account (email) and per client IP. After {@code maxFailuresPerAccount}
+ * (or {@code maxFailuresPerIp}) failures within {@code lockDuration}, that account (or IP) is locked
+ * for {@code lockDuration}; while locked, even the correct password is refused, otherwise the lock
+ * would not slow down guessing. The IP limit is higher because a whole campus network can share one
+ * address.
  *
  * <p>Per account stops guessing one person's password from many IPs; per IP stops trying many
  * accounts from one IP. A successful login clears the account's counter but not the IP's, so an
@@ -57,8 +59,8 @@ public class LoginThrottle {
         if (entries.size() > PURGE_THRESHOLD) {
             purgeExpired(now);
         }
-        entries.compute(accountKey(email), (key, entry) -> afterFailure(entry, now));
-        entries.compute(ipKey(ip), (key, entry) -> afterFailure(entry, now));
+        entries.compute(accountKey(email), (key, entry) -> afterFailure(entry, now, properties.maxFailuresPerAccount()));
+        entries.compute(ipKey(ip), (key, entry) -> afterFailure(entry, now, properties.maxFailuresPerIp()));
     }
 
     public void recordSuccess(String email) {
@@ -70,7 +72,7 @@ public class LoginThrottle {
         entries.clear();
     }
 
-    private Entry afterFailure(Entry entry, Instant now) {
+    private Entry afterFailure(Entry entry, Instant now, int maxFailures) {
         if (entry != null && entry.lockedAt(now)) {
             return entry; // Locked requests are refused before authenticating; nothing to count.
         }
@@ -79,7 +81,7 @@ public class LoginThrottle {
                 || !now.isBefore(entry.firstFailure().plus(properties.lockDuration()));
         int failures = fresh ? 1 : entry.failures() + 1;
         Instant first = fresh ? now : entry.firstFailure();
-        if (failures >= properties.maxFailures()) {
+        if (failures >= maxFailures) {
             return new Entry(0, now, now.plus(properties.lockDuration()));
         }
         return new Entry(failures, first, null);
