@@ -57,6 +57,7 @@ All errors use **RFC 9457 Problem Details** plus `code` and, for validation erro
 | POST | `/api/auth/register` (always creates a STUDENT) | public |
 | POST | `/api/auth/login` · `/api/auth/logout` | public / logged in |
 | GET | `/api/auth/me` | logged in |
+| GET | `/api/auth/csrf` – sets the `XSRF-TOKEN` cookie, returns header name and token | public |
 | GET | `/api/rooms?date=&from=&to=&minCapacity=&equipment=PROJECTOR,WHITEBOARD&type=` – only rooms free in that window | logged in |
 | GET | `/api/rooms/{id}` · `/api/equipment` | logged in |
 | GET | `/api/rooms/{id}/week?start=YYYY-MM-DD` – other people's booking titles hidden unless admin | logged in |

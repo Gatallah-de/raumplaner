@@ -16,12 +16,28 @@ docker compose up -d postgres     # database on localhost:${POSTGRES_PORT:-5432}
 
 cd backend
 DB_URL=jdbc:postgresql://localhost:5432/raumplaner DB_USER=raumplaner DB_PASSWORD=<your password> \
+SEED_DEMO_DATA=true DEMO_PASSWORD=<pick one, 10+ characters> \
   ./mvnw spring-boot:run          # API on :8080
 
 cd ../frontend
 npm ci
 npm run dev                       # UI on :3000, proxies /api/* to :8080
 ```
+
+With `SEED_DEMO_DATA=true` the backend creates `student@example.com`, `staff@example.com` and
+`admin@example.com`, all with `DEMO_PASSWORD`.
+
+## Authentication
+
+Session cookie plus CSRF token, designed for the Next.js frontend on the same origin:
+
+1. `GET /api/auth/csrf` sets a readable `XSRF-TOKEN` cookie.
+2. Every `POST`/`PUT`/`DELETE` (login included) sends that value in the `X-XSRF-TOKEN` header.
+3. `POST /api/auth/login` with `{"email", "password"}` starts the session (`JSESSIONID`, HttpOnly,
+   SameSite=Lax) and rotates the CSRF token.
+
+Passwords are stored as BCrypt hashes (cost 12). Errors use RFC 9457 Problem Details with a `code`,
+e.g. `{"status": 401, "code": "INVALID_CREDENTIALS", "detail": "Invalid email or password"}`.
 
 ## Tests
 

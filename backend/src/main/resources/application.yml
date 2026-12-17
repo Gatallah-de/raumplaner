@@ -14,6 +14,15 @@ spring:
   flyway:
     locations: classpath:db/migration
 
+server:
+  servlet:
+    session:
+      timeout: 8h
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${COOKIE_SECURE:false}
+
 management:
   endpoints:
     web:
@@ -26,3 +35,8 @@ management:
 
 raumplaner:
   campus-zone: Europe/Berlin
+  bcrypt-strength: 12
+  cookie-secure: ${COOKIE_SECURE:false}
+  # Demo users (student/staff/admin @example.com) are created only when this is true.
+  seed-demo-data: ${SEED_DEMO_DATA:false}
+  demo-password: ${DEMO_PASSWORD:}
