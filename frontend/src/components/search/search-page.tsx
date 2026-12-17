@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
+import { useCampusConfig } from "@/components/config-provider";
 import { FormError } from "@/components/form";
 import { RoomList } from "./room-list";
 import { SearchForm } from "./search-form";
@@ -17,6 +18,7 @@ type Result = { query: string; rooms: Room[] | null; error: unknown };
  */
 export function SearchPage() {
   const auth = useAuth();
+  const config = useCampusConfig();
   const router = useRouter();
   const pathname = usePathname();
   const query = filtersToParams(filtersFromParams(useSearchParams())).toString();
@@ -58,7 +60,9 @@ export function SearchPage() {
       {/* key: when the URL changes from outside (back button), the form shows the new filters. */}
       <SearchForm key={query} initial={filters} equipment={equipment} error={current?.error} onSearch={handleSearch} />
       {role === "STUDENT" && (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">As a student you can book seminar rooms, up to 5 bookings per week.</p>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          As a student you can book seminar rooms, up to {config.weeklyLimits.student} bookings per week.
+        </p>
       )}
       {!current && (
         <p role="status" className="text-zinc-500">

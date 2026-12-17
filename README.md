@@ -45,6 +45,10 @@ error, unexpected response, server unreachable) into one `ApiError` with `code`,
 errors. Who is logged in comes only from `GET /api/auth/me`; hiding pages in the UI is for
 convenience, the backend checks every request.
 
+The campus time zone, opening hours, booking grid and weekly limits come from the public
+`GET /api/config`; the frontend keeps no copy of them, so changing `raumplaner.campus-zone` or the
+`raumplaner.booking.*` settings in the backend is enough.
+
 ## Tests
 
 ```bash

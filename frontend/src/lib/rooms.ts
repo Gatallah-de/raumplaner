@@ -34,10 +34,6 @@ export type WeekView = {
   room: Room;
   weekStart: string;
   weekEnd: string;
-  timeZone: string;
-  /** "07:00:00" */
-  opensAt: string;
-  closesAt: string;
   bookings: WeekSlot[];
 };
 
@@ -90,4 +86,35 @@ export function fetchEquipment(signal?: AbortSignal): Promise<Equipment[]> {
 
 export function fetchWeek(roomId: number, start: string | null, signal?: AbortSignal): Promise<WeekView> {
   return api<WeekView>(`/api/rooms/${roomId}/week${start ? `?start=${start}` : ""}`, { signal });
+}
+
+/** Body of create and update; update replaces everything, including the equipment list. */
+export type RoomRequest = {
+  name: string;
+  building: string;
+  capacity: number;
+  type: RoomType;
+  equipment: { code: string; quantity: number }[];
+};
+
+/** Admin: all rooms, including deactivated ones. */
+export function fetchAllRooms(signal?: AbortSignal): Promise<Room[]> {
+  return api<Room[]>("/api/admin/rooms", { signal });
+}
+
+export function createRoom(room: RoomRequest): Promise<Room> {
+  return api<Room>("/api/admin/rooms", { method: "POST", body: room });
+}
+
+export function updateRoom(id: number, room: RoomRequest): Promise<Room> {
+  return api<Room>(`/api/admin/rooms/${id}`, { method: "PUT", body: room });
+}
+
+/** Refused with ROOM_HAS_FUTURE_BOOKINGS while the room has upcoming bookings. */
+export function deactivateRoom(id: number): Promise<void> {
+  return api(`/api/admin/rooms/${id}`, { method: "DELETE" });
+}
+
+export function reactivateRoom(id: number): Promise<Room> {
+  return api<Room>(`/api/admin/rooms/${id}/reactivate`, { method: "POST" });
 }

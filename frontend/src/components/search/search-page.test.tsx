@@ -8,9 +8,9 @@ import { navigation } from "@/test/navigation-mock";
 import { STAFF, STUDENT, renderWithAuth } from "@/test/render";
 import type { User } from "@/lib/auth";
 
-function renderSearch(user: User, query: string, rooms = [SEMINAR, LECTURE_HALL]) {
+async function renderSearch(user: User, query: string, rooms = [SEMINAR, LECTURE_HALL]) {
   navigation.searchParams = new URLSearchParams(query);
-  return renderWithAuth(<SearchPage />, {
+  return await renderWithAuth(<SearchPage />, {
     user,
     routes: (fetch) =>
       fetch
@@ -21,7 +21,7 @@ function renderSearch(user: User, query: string, rooms = [SEMINAR, LECTURE_HALL]
 
 describe("SearchPage", () => {
   it("searches with the filters from the URL and shows them in the form", async () => {
-    renderSearch(STAFF, "date=2027-03-02&from=10%3A00&to=11%3A30&minCapacity=10&equipment=PROJECTOR");
+    await renderSearch(STAFF, "date=2027-03-02&from=10%3A00&to=11%3A30&minCapacity=10&equipment=PROJECTOR");
 
     expect(await screen.findByText("2 rooms free on Tue 2 Mar, 10:00–11:30")).toBeInTheDocument();
     expect(screen.getByLabelText("Date")).toHaveValue("2027-03-02");
@@ -33,7 +33,7 @@ describe("SearchPage", () => {
   });
 
   it("puts the chosen filters into the URL", async () => {
-    renderSearch(STAFF, "");
+    await renderSearch(STAFF, "");
     const user = userEvent.setup();
     await screen.findByText("2 rooms");
 
@@ -51,20 +51,20 @@ describe("SearchPage", () => {
   });
 
   it("clears all filters", async () => {
-    renderSearch(STAFF, "minCapacity=10");
+    await renderSearch(STAFF, "minCapacity=10");
     await screen.findByText("2 rooms");
     await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(navigation.router.replace).toHaveBeenCalledWith("/");
   });
 
   it("links each room to its week, carrying the searched time", async () => {
-    renderSearch(STAFF, "date=2027-03-02&from=10%3A00&to=11%3A30");
+    await renderSearch(STAFF, "date=2027-03-02&from=10%3A00&to=11%3A30");
     const link = await screen.findByRole("link", { name: "Book this room S-101" });
     expect(link).toHaveAttribute("href", "/rooms/1?date=2027-03-02&from=10%3A00&to=11%3A30");
   });
 
   it("tells students up front which rooms they cannot book", async () => {
-    renderSearch(STUDENT, "");
+    await renderSearch(STUDENT, "");
     const lecture = (await screen.findByRole("heading", { name: "L-001" })).closest("li")!;
     expect(within(lecture).getByText("Students can book seminar rooms only")).toBeInTheDocument();
     expect(within(lecture).getByRole("link", { name: "View week L-001" })).toBeInTheDocument();
@@ -76,7 +76,7 @@ describe("SearchPage", () => {
 
   it("shows backend validation errors at the right filter", async () => {
     navigation.searchParams = new URLSearchParams("date=2027-03-02&from=11%3A00&to=10%3A00");
-    renderWithAuth(<SearchPage />, {
+    await renderWithAuth(<SearchPage />, {
       user: STAFF,
       routes: (fetch) =>
         fetch
@@ -92,7 +92,7 @@ describe("SearchPage", () => {
   });
 
   it("says so when nothing matches", async () => {
-    renderSearch(STAFF, "minCapacity=500", []);
+    await renderSearch(STAFF, "minCapacity=500", []);
     expect(await screen.findByText(/No room matches these filters/)).toBeInTheDocument();
   });
 });

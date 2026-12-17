@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 
 type Reply = { status: number; body?: unknown; headers?: Record<string, string> };
-type Handler = (init: RequestInit) => Reply;
+type Handler = (init: RequestInit) => Reply | Promise<Reply>;
 
 /**
  * Replaces global fetch with a small router: `on("POST /api/auth/login", ...)`. Unmatched requests
@@ -21,7 +21,7 @@ export function mockFetch() {
     }
     // Several replies for one route are used in order; the last one repeats.
     const handler = queue.length > 1 ? queue.shift()! : queue[0];
-    const reply = handler(init);
+    const reply = await handler(init);
     const isJson = reply.body !== undefined && typeof reply.body !== "string";
     return new Response(
       reply.body === undefined ? null : isJson ? JSON.stringify(reply.body) : (reply.body as string),

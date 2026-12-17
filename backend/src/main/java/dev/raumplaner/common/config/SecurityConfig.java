@@ -51,7 +51,7 @@ public class SecurityConfig {
             throws Exception {
         http.authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login")
                         .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/actuator/health", "/actuator/health/**")
+                        .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/config", "/actuator/health", "/actuator/health/**")
                         .permitAll()
                         .requestMatchers("/error")
                         .permitAll()

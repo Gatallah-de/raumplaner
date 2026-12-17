@@ -3,12 +3,12 @@ package dev.raumplaner.booking;
 import dev.raumplaner.room.RoomResponse;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.List;
 
 /**
  * One room's bookings from Monday 00:00 to the next Monday 00:00 in campus time. Booking times are
- * UTC instants; {@code timeZone} says how to display them.
+ * UTC instants; the campus time zone and opening hours for displaying them come from GET
+ * /api/config.
  *
  * @param weekStart the Monday of the week
  * @param weekEnd the Sunday of the week (inclusive)
@@ -17,9 +17,6 @@ public record WeekViewResponse(
         RoomResponse room,
         LocalDate weekStart,
         LocalDate weekEnd,
-        String timeZone,
-        LocalTime opensAt,
-        LocalTime closesAt,
         List<Slot> bookings) {
 
     /**

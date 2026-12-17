@@ -64,9 +64,6 @@ class WeekViewIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.room.name").value("S-1"))
                 .andExpect(jsonPath("$.weekStart").value("2027-03-01"))
                 .andExpect(jsonPath("$.weekEnd").value("2027-03-07"))
-                .andExpect(jsonPath("$.timeZone").value("Europe/Berlin"))
-                .andExpect(jsonPath("$.opensAt").value("07:00:00"))
-                .andExpect(jsonPath("$.closesAt").value("22:00:00"))
                 .andExpect(jsonPath("$.bookings[*].title", contains("Monday", "Sunday")))
                 .andExpect(jsonPath("$.bookings[0].start").value("2027-03-01T06:00:00Z"));
     }

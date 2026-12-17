@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
+import { useCampusConfig } from "@/components/config-provider";
 import { FormError } from "@/components/form";
 import { canBook } from "@/components/search/room-list";
 import { BookingForm } from "./booking-form";
 import type { BookingDefaults } from "./booking-form";
+import { WeekBookings } from "./week-bookings";
 import { WeekView } from "./week-view";
 import { ApiError } from "@/lib/api";
 import type { Booking } from "@/lib/bookings";
@@ -23,13 +25,14 @@ type Loaded = { key: string; view: WeekViewData | null; error: unknown };
  */
 export function RoomPage({ roomId }: { roomId: number }) {
   const auth = useAuth();
+  const { timeZone } = useCampusConfig();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
 
   const [week, setWeek] = useState<string | null>(params.get("week") ?? params.get("date"));
   const [defaults, setDefaults] = useState<BookingDefaults & { picked: boolean }>({
-    date: params.get("date") ?? todayOnCampus(),
+    date: params.get("date") ?? todayOnCampus(timeZone),
     from: params.get("from") ?? "",
     to: params.get("to") ?? "",
     picked: false,
@@ -37,6 +40,8 @@ export function RoomPage({ roomId }: { roomId: number }) {
   const [reloads, setReloads] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [booked, setBooked] = useState<Booking | null>(null);
+  const [cancelMessage, setCancelMessage] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState<unknown>(null);
 
   const key = `${roomId}|${week ?? ""}|${reloads}`;
   useEffect(() => {
@@ -62,7 +67,7 @@ export function RoomPage({ roomId }: { roomId: number }) {
 
   function handleBooked(booking: Booking) {
     setBooked(booking);
-    const bookedDate = toCampus(booking.start).date;
+    const bookedDate = toCampus(booking.start, timeZone).date;
     if (view && (bookedDate < view.weekStart || bookedDate > view.weekEnd)) {
       showWeek(bookedDate);
     } else {
@@ -91,7 +96,7 @@ export function RoomPage({ roomId }: { roomId: number }) {
 
   const { room } = view;
   const bookable = auth.status === "authenticated" && canBook(auth.user.role, room) && room.active;
-  const thisWeek = todayOnCampus();
+  const thisWeek = todayOnCampus(timeZone);
 
   return (
     <div className="flex flex-col gap-6">
@@ -122,7 +127,26 @@ export function RoomPage({ roomId }: { roomId: number }) {
             </button>
           </div>
           <WeekView view={view} onSelect={bookable ? (s) => setDefaults({ ...s, picked: true }) : undefined} />
-          <p className="text-xs text-zinc-500">Times are campus time ({view.timeZone}). Other people&apos;s bookings only show as &quot;Booked&quot;.</p>
+          <p className="text-xs text-zinc-500">Times are campus time ({timeZone}). Other people&apos;s bookings only show as &quot;Booked&quot;.</p>
+          {cancelMessage && (
+            <p role="status" className="text-sm text-green-800 dark:text-green-300">
+              {cancelMessage}
+            </p>
+          )}
+          <FormError error={cancelError} />
+          <WeekBookings
+            slots={view.bookings}
+            isAdmin={auth.status === "authenticated" && auth.user.role === "ADMIN"}
+            onCancelled={(slot) => {
+              setCancelError(null);
+              setCancelMessage(`Cancelled ${slot.title ?? "the booking"}.`);
+              setReloads((n) => n + 1);
+            }}
+            onError={(e) => {
+              setCancelMessage(null);
+              setCancelError(e);
+            }}
+          />
         </section>
 
         <aside aria-labelledby="book-heading" className="flex flex-col gap-3">
@@ -131,7 +155,7 @@ export function RoomPage({ roomId }: { roomId: number }) {
           </h2>
           {booked && (
             <div role="status" className="rounded border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900 dark:border-green-800 dark:bg-green-950 dark:text-green-100">
-              Booked {booked.room.name} on {formatDay(toCampus(booked.start).date)}, {toCampus(booked.start).time}–{toCampus(booked.end).time}.{" "}
+              Booked {booked.room.name} on {formatDay(toCampus(booked.start, timeZone).date)}, {toCampus(booked.start, timeZone).time}–{toCampus(booked.end, timeZone).time}.{" "}
               <Link href="/bookings" className="underline">
                 My bookings
               </Link>
@@ -143,8 +167,6 @@ export function RoomPage({ roomId }: { roomId: number }) {
               key={`${defaults.date}|${defaults.from}|${defaults.to}`}
               room={room}
               defaults={defaults}
-              opensAt={view.opensAt}
-              closesAt={view.closesAt}
               autoFocus={defaults.picked}
               onBooked={handleBooked}
             />

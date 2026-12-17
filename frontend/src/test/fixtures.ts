@@ -1,3 +1,4 @@
+import type { Booking } from "@/lib/bookings";
 import type { Room, WeekView } from "@/lib/rooms";
 
 export const SEMINAR: Room = {
@@ -26,13 +27,25 @@ export function week(overrides: Partial<WeekView> = {}): WeekView {
     room: SEMINAR,
     weekStart: "2027-03-01",
     weekEnd: "2027-03-07",
-    timeZone: "Europe/Berlin",
-    opensAt: "07:00:00",
-    closesAt: "22:00:00",
     bookings: [
       { id: 10, start: "2027-03-02T09:00:00Z", end: "2027-03-02T10:00:00Z", mine: true, title: "Study group", bookedBy: "Sam Student" },
       { id: null, start: "2027-03-03T11:00:00Z", end: "2027-03-03T12:30:00Z", mine: false, title: null, bookedBy: null },
     ],
+    ...overrides,
+  };
+}
+
+export function booking(overrides: Partial<Booking> = {}): Booking {
+  return {
+    id: 1,
+    room: { id: 1, name: "S-101", building: "Main" },
+    title: "Study group",
+    attendees: 4,
+    start: "2027-03-02T09:00:00Z",
+    end: "2027-03-02T10:30:00Z",
+    status: "ACTIVE",
+    createdAt: "2027-03-01T07:00:00Z",
+    cancelledAt: null,
     ...overrides,
   };
 }

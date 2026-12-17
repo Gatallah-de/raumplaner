@@ -14,7 +14,7 @@ async function linkNames() {
 
 describe("NavBar", () => {
   it("offers login and registration to visitors", async () => {
-    renderWithAuth(<NavBar />, { user: null });
+    await renderWithAuth(<NavBar />, { user: null });
     expect(await linkNames()).toEqual(["Raumplaner", "Log in", "Register"]);
   });
 
@@ -22,27 +22,27 @@ describe("NavBar", () => {
     ["student", STUDENT],
     ["staff", STAFF],
   ])("shows %s members the booking links but not room management", async (_, user) => {
-    renderWithAuth(<NavBar />, { user });
+    await renderWithAuth(<NavBar />, { user });
     expect(await linkNames()).toEqual(["Raumplaner", "Find a room", "My bookings"]);
     expect(screen.getByText(user.displayName)).toBeInTheDocument();
   });
 
   it("shows admins room management", async () => {
-    renderWithAuth(<NavBar />, { user: ADMIN });
+    await renderWithAuth(<NavBar />, { user: ADMIN });
     expect(await linkNames()).toEqual(["Raumplaner", "Find a room", "My bookings", "Manage rooms"]);
     expect(screen.getByText("Admin")).toBeInTheDocument();
   });
 
   it("marks the current page", async () => {
     navigation.pathname = "/bookings";
-    renderWithAuth(<NavBar />, { user: STUDENT });
+    await renderWithAuth(<NavBar />, { user: STUDENT });
     expect(await screen.findByRole("link", { name: "My bookings" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Find a room" })).not.toHaveAttribute("aria-current");
   });
 
   it("logs out and goes to the login page", async () => {
     setCookie("XSRF-TOKEN", "t");
-    const { fetch } = renderWithAuth(<NavBar />, { user: STUDENT });
+    const { fetch } = await renderWithAuth(<NavBar />, { user: STUDENT });
     fetch.on("POST /api/auth/logout", { status: 204 });
 
     await userEvent.click(await screen.findByRole("button", { name: "Log out" }));

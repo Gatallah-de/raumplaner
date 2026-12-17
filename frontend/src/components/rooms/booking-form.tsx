@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
+import { useCampusConfig } from "@/components/config-provider";
 import { FormError, SelectField, SubmitButton, TextField, fieldError } from "@/components/form";
 import { ApiError } from "@/lib/api";
 import type { Booking } from "@/lib/bookings";
@@ -20,19 +21,16 @@ export type BookingDefaults = { date: string; from: string; to: string };
 export function BookingForm({
   room,
   defaults,
-  opensAt,
-  closesAt,
   autoFocus = false,
   onBooked,
 }: {
   room: Room;
   defaults: BookingDefaults;
-  opensAt: string;
-  closesAt: string;
   autoFocus?: boolean;
   onBooked: (booking: Booking) => void;
 }) {
-  const steps = timeSteps(opensAt.slice(0, 5), closesAt.slice(0, 5));
+  const config = useCampusConfig();
+  const steps = timeSteps(config.opensAt, config.closesAt, config.slotMinutes);
   const [date, setDate] = useState(defaults.date);
   const [from, setFrom] = useState(defaults.from || steps[0]);
   const [to, setTo] = useState(defaults.to || steps[4]);
@@ -46,7 +44,7 @@ export function BookingForm({
     setPending(true);
     setError(null);
     try {
-      const booking = await createBooking({ roomId: room.id, title, attendees: Number(attendees), date, from, to });
+      const booking = await createBooking({ roomId: room.id, title, attendees: Number(attendees), date, from, to }, config.timeZone);
       setTitle("");
       onBooked(booking);
     } catch (e) {

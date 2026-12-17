@@ -5,9 +5,8 @@ import type { FormEvent } from "react";
 import { SelectField, TextField, fieldError } from "@/components/form";
 import type { Equipment, RoomFilters, RoomType } from "@/lib/rooms";
 import { EMPTY_FILTERS, ROOM_TYPE_LABELS } from "@/lib/rooms";
+import { useCampusConfig } from "@/components/config-provider";
 import { timeSteps } from "@/lib/time";
-
-const TIMES = timeSteps();
 
 /**
  * The search filters. Date and times are campus time; leaving them empty lists rooms regardless
@@ -24,6 +23,8 @@ export function SearchForm({
   error: unknown;
   onSearch: (filters: RoomFilters) => void;
 }) {
+  const config = useCampusConfig();
+  const TIMES = timeSteps(config.opensAt, config.closesAt, config.slotMinutes);
   const [filters, setFilters] = useState(initial);
   const set = <K extends keyof RoomFilters>(key: K, value: RoomFilters[K]) => setFilters((f) => ({ ...f, [key]: value }));
 

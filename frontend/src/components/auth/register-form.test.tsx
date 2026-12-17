@@ -20,7 +20,7 @@ const VALID = { name: "Sam Student", email: "sam@example.com", password: "long e
 describe("RegisterForm", () => {
   it("registers, logs in and goes to the start page", async () => {
     setCookie("XSRF-TOKEN", "t");
-    const { fetch } = renderWithAuth(<RegisterForm />, { user: null });
+    const { fetch } = await renderWithAuth(<RegisterForm />, { user: null });
     fetch
       .on("POST /api/auth/register", { status: 201, body: STUDENT })
       .on("POST /api/auth/login", { status: 200, body: STUDENT });
@@ -38,17 +38,17 @@ describe("RegisterForm", () => {
   });
 
   it("checks that both passwords match before sending anything", async () => {
-    const { fetch } = renderWithAuth(<RegisterForm />, { user: null });
+    const { fetch } = await renderWithAuth(<RegisterForm />, { user: null });
 
     await fill({ ...VALID, confirm: "something else entirely" });
 
     expect(screen.getByLabelText("Repeat password")).toHaveAccessibleDescription("The passwords do not match");
-    expect(fetch.calls.map((c) => c.path)).toEqual(["/api/auth/me"]);
+    expect(fetch.calls.map((c) => c.path)).toEqual(["/api/config", "/api/auth/me"]);
   });
 
   it("shows each field error from the backend at its field", async () => {
     setCookie("XSRF-TOKEN", "t");
-    const { fetch } = renderWithAuth(<RegisterForm />, { user: null });
+    const { fetch } = await renderWithAuth(<RegisterForm />, { user: null });
     fetch.on(
       "POST /api/auth/register",
       problem(400, "VALIDATION_FAILED", "Request validation failed", [
@@ -66,7 +66,7 @@ describe("RegisterForm", () => {
 
   it("shows a taken email address as a form error", async () => {
     setCookie("XSRF-TOKEN", "t");
-    const { fetch } = renderWithAuth(<RegisterForm />, { user: null });
+    const { fetch } = await renderWithAuth(<RegisterForm />, { user: null });
     fetch.on("POST /api/auth/register", problem(409, "EMAIL_TAKEN", "An account with this e-mail address already exists"));
 
     await fill(VALID);

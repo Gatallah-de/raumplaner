@@ -1,5 +1,6 @@
 "use client";
 
+import { useCampusConfig } from "@/components/config-provider";
 import type { WeekSlot, WeekView as WeekViewData } from "@/lib/rooms";
 import { addDays, campusToUtc, formatDay, minutesToTime, timeToMinutes, toCampus } from "@/lib/time";
 
@@ -33,9 +34,10 @@ export function WeekView({
   /** Leave out to show the week read-only (e.g. a room the user may not book). */
   onSelect?: (selection: SlotSelection) => void;
 }) {
-  const zone = view.timeZone;
-  const opens = timeToMinutes(view.opensAt);
-  const closes = timeToMinutes(view.closesAt);
+  const config = useCampusConfig();
+  const zone = config.timeZone;
+  const opens = timeToMinutes(config.opensAt);
+  const closes = timeToMinutes(config.closesAt);
   const hours = Array.from({ length: Math.ceil((closes - opens) / 60) }, (_, i) => opens + i * 60);
   const days = Array.from({ length: 7 }, (_, i) => addDays(view.weekStart, i));
   const nowIso = now.toISOString();

@@ -1,11 +1,9 @@
 /**
- * Campus time helpers. The backend stores UTC instants; people think in campus time
- * (Europe/Berlin), whatever time zone their browser is in. Dates are "YYYY-MM-DD" strings and
- * times "HH:mm" strings in campus time, so a date never shifts by a day because of the browser.
+ * Campus time helpers. The backend stores UTC instants; people think in campus time, whatever
+ * time zone their browser is in. Dates are "YYYY-MM-DD" strings and times "HH:mm" strings in
+ * campus time, so a date never shifts by a day because of the browser. The zone comes from the
+ * backend (GET /api/config), so every function that needs it takes it as a parameter.
  */
-
-/** Must match the backend's raumplaner.campus-zone. The week view also reports it. */
-export const CAMPUS_TIME_ZONE = "Europe/Berlin";
 
 const partsFormatters = new Map<string, Intl.DateTimeFormat>();
 
@@ -38,7 +36,7 @@ function offsetMinutes(utcMs: number, zone: string): number {
 }
 
 /** Campus date + time to a UTC ISO string, e.g. ("2027-03-28", "10:00") -> "2027-03-28T08:00:00.000Z". */
-export function campusToUtc(date: string, time: string, zone = CAMPUS_TIME_ZONE): string {
+export function campusToUtc(date: string, time: string, zone: string): string {
   const [y, m, d] = date.split("-").map(Number);
   const [h, min] = time.split(":").map(Number);
   const naive = Date.UTC(y, m - 1, d, h, min);
@@ -49,7 +47,7 @@ export function campusToUtc(date: string, time: string, zone = CAMPUS_TIME_ZONE)
 }
 
 /** A UTC instant as campus date, time and minutes since midnight. */
-export function toCampus(iso: string, zone = CAMPUS_TIME_ZONE): { date: string; time: string; minutes: number } {
+export function toCampus(iso: string, zone: string): { date: string; time: string; minutes: number } {
   const p = partsIn(new Date(iso), zone);
   return {
     date: `${p.year}-${pad(p.month)}-${pad(p.day)}`,
@@ -58,7 +56,7 @@ export function toCampus(iso: string, zone = CAMPUS_TIME_ZONE): { date: string; 
   };
 }
 
-export function todayOnCampus(now = new Date(), zone = CAMPUS_TIME_ZONE): string {
+export function todayOnCampus(zone: string, now = new Date()): string {
   return toCampus(now.toISOString(), zone).date;
 }
 
@@ -77,7 +75,7 @@ export function formatDay(date: string): string {
   return dayLabel.format(new Date(Date.UTC(y, m - 1, d)));
 }
 
-/** "Tuesday 2 March 2027" for "2027-03-02". */
+/** "Tuesday, 2 March 2027" for "2027-03-02". */
 export function formatLongDay(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
   return longDayLabel.format(new Date(Date.UTC(y, m - 1, d)));
@@ -94,7 +92,7 @@ export function minutesToTime(minutes: number): string {
 }
 
 /** Times on the booking grid between opening and closing, e.g. 07:00, 07:15, ... 22:00. */
-export function timeSteps(opensAt = "07:00", closesAt = "22:00", stepMinutes = 15): string[] {
+export function timeSteps(opensAt: string, closesAt: string, stepMinutes: number): string[] {
   const steps: string[] = [];
   for (let t = timeToMinutes(opensAt); t <= timeToMinutes(closesAt); t += stepMinutes) {
     steps.push(minutesToTime(t));

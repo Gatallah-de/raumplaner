@@ -16,7 +16,7 @@ async function fillAndSubmit(email: string, password: string) {
 describe("LoginForm", () => {
   it("logs in and goes to the page from ?next=", async () => {
     setCookie("XSRF-TOKEN", "t");
-    const { fetch } = renderWithAuth(<LoginForm next="/bookings" />, { user: null });
+    const { fetch } = await renderWithAuth(<LoginForm next="/bookings" />, { user: null });
     fetch.on("POST /api/auth/login", { status: 200, body: STUDENT });
 
     await fillAndSubmit("student@example.com", "correct password");
@@ -28,7 +28,7 @@ describe("LoginForm", () => {
 
   it("never redirects to another site", async () => {
     setCookie("XSRF-TOKEN", "t");
-    const { fetch } = renderWithAuth(<LoginForm next="https://evil.example" />, { user: null });
+    const { fetch } = await renderWithAuth(<LoginForm next="https://evil.example" />, { user: null });
     fetch.on("POST /api/auth/login", { status: 200, body: STUDENT });
 
     await fillAndSubmit("student@example.com", "correct password");
@@ -38,7 +38,7 @@ describe("LoginForm", () => {
 
   it("shows the backend's message for wrong credentials and lets the user try again", async () => {
     setCookie("XSRF-TOKEN", "t");
-    const { fetch } = renderWithAuth(<LoginForm next={null} />, { user: null });
+    const { fetch } = await renderWithAuth(<LoginForm next={null} />, { user: null });
     fetch.on("POST /api/auth/login", problem(401, "INVALID_CREDENTIALS", "Invalid email or password"));
 
     await fillAndSubmit("student@example.com", "wrong password");
@@ -50,7 +50,7 @@ describe("LoginForm", () => {
 
   it("shows field errors at their fields", async () => {
     setCookie("XSRF-TOKEN", "t");
-    const { fetch } = renderWithAuth(<LoginForm next={null} />, { user: null });
+    const { fetch } = await renderWithAuth(<LoginForm next={null} />, { user: null });
     fetch.on(
       "POST /api/auth/login",
       problem(400, "VALIDATION_FAILED", "Request validation failed", [
@@ -68,7 +68,7 @@ describe("LoginForm", () => {
 
   it("explains when the server cannot be reached", async () => {
     setCookie("XSRF-TOKEN", "t");
-    const { fetch } = renderWithAuth(<LoginForm next={null} />, { user: null });
+    const { fetch } = await renderWithAuth(<LoginForm next={null} />, { user: null });
     fetch.on("POST /api/auth/login", () => {
       throw new TypeError("Failed to fetch");
     });
@@ -79,7 +79,7 @@ describe("LoginForm", () => {
   });
 
   it("sends users who are already logged in straight on", async () => {
-    renderWithAuth(<LoginForm next="/bookings" />, { user: STUDENT });
+    await renderWithAuth(<LoginForm next="/bookings" />, { user: STUDENT });
     await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith("/bookings"));
   });
 });
