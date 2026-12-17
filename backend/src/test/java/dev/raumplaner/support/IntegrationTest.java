@@ -6,6 +6,7 @@ import dev.raumplaner.user.Role;
 import dev.raumplaner.user.User;
 import dev.raumplaner.user.UserRepository;
 import jakarta.servlet.http.Cookie;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -27,8 +28,14 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
  */
 @SpringBootTest(properties = "raumplaner.bcrypt-strength=4")
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
 public abstract class IntegrationTest {
+
+    /**
+     * "Now" at the start of every test: Monday 1 March 2027, 08:00 in Berlin (CET, UTC+1). Fixed so
+     * that rules like "not in the past" and the weekly limit behave the same on every run.
+     */
+    public static final Instant NOW = Instant.parse("2027-03-01T07:00:00Z");
 
     /** Filled by Flyway migrations, not by tests. */
     private static final String KEEP_TABLES = "'flyway_schema_history', 'equipment'";
@@ -45,8 +52,12 @@ public abstract class IntegrationTest {
     @Autowired
     protected PasswordEncoder passwordEncoder;
 
+    @Autowired
+    protected MutableClock clock;
+
     @BeforeEach
     void cleanDatabase() {
+        clock.set(NOW);
         String tables = jdbc.queryForObject(
                 """
                 SELECT string_agg(format('%%I', tablename), ', ')

@@ -42,6 +42,16 @@ bookings        id, room_id, user_id, title, attendees, start_at, end_at (timest
 - **Equipment** is reference data seeded by a migration; it is not editable through the API.
 - **Weekly limit under concurrency:** a per-user transaction lock (`pg_advisory_xact_lock(user_id)`)
   is held while the limit is checked and the booking inserted.
+- **Deactivating a room with upcoming bookings is refused** (`409 ROOM_HAS_FUTURE_BOOKINGS`); the
+  admin cancels them first. To make this race-free, creating a booking locks the room row with
+  `FOR SHARE` and deactivating (or editing) a room locks it with `FOR UPDATE`. Bookings of one room
+  therefore don't block each other, but a deactivation waits for bookings in progress (and then
+  counts them), and a booking waits for a deactivation in progress (and then sees an inactive room).
+- **Booking rules** (ported from the earlier project): end after start, not in the past, at most
+  4 hours, on the 15-minute grid, within opening hours on one day, attendees ≤ capacity (attendees
+  include the person booking), students only in seminar rooms, at most 5 (student) / 20 (staff)
+  active bookings per campus week (Monday–Sunday); admins have no limit. Each rule violation has its
+  own error code (e.g. `422 WEEKLY_LIMIT_REACHED`). Limits and hours are configurable.
 - **Time:** stored in UTC. Week view and opening hours use the campus time zone (`Europe/Berlin`,
   configurable). Bookings start and end on 15-minute steps between 07:00 and 22:00 (configurable).
 

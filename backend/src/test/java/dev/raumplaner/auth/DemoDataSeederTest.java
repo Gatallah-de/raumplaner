@@ -18,7 +18,7 @@ class DemoDataSeederTest extends IntegrationTest {
     AuthService authService;
 
     private DemoDataSeeder seeder(String demoPassword) {
-        var properties = new RaumplanerProperties(ZoneId.of("Europe/Berlin"), 4, false, true, demoPassword);
+        var properties = new RaumplanerProperties(ZoneId.of("Europe/Berlin"), 4, false, null, true, demoPassword);
         return new DemoDataSeeder(authService, users, properties);
     }
 

@@ -39,6 +39,13 @@ raumplaner:
   campus-zone: Europe/Berlin
   bcrypt-strength: 12
   cookie-secure: ${COOKIE_SECURE:false}
+  booking:
+    opens-at: "07:00"        # campus time
+    closes-at: "22:00"
+    slot-minutes: 15         # bookings start and end on these steps
+    max-duration: 4h
+    weekly-limit-student: 5  # active bookings per campus week (Mon-Sun); admins have no limit
+    weekly-limit-staff: 20
   # Demo users (student/staff/admin @example.com) are created only when this is true.
   seed-demo-data: ${SEED_DEMO_DATA:false}
   demo-password: ${DEMO_PASSWORD:}

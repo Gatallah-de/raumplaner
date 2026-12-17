@@ -2,6 +2,7 @@ package dev.raumplaner.room;
 
 import dev.raumplaner.common.error.ApiException;
 import dev.raumplaner.common.error.ApiFieldError;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -18,10 +19,12 @@ public class RoomService {
 
     private final RoomRepository rooms;
     private final EquipmentRepository equipment;
+    private final Clock clock;
 
-    public RoomService(RoomRepository rooms, EquipmentRepository equipment) {
+    public RoomService(RoomRepository rooms, EquipmentRepository equipment, Clock clock) {
         this.rooms = rooms;
         this.equipment = equipment;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -58,16 +61,29 @@ public class RoomService {
 
     @Transactional
     public RoomResponse update(long id, RoomRequest request) {
-        Room room = find(id);
+        // Exclusive lock: e.g. a capacity change cannot slip between a booking's checks and its insert.
+        Room room = findForUpdate(id);
         ensureNameFree(request.name(), id);
         room.update(request.name(), request.building(), request.capacity(), request.type(), resolve(request));
         return RoomResponse.from(saveAndFlush(room));
     }
 
-    /** Rooms are never deleted, only deactivated, so past bookings keep their room. */
+    /**
+     * Rooms are never deleted, only deactivated, so past bookings keep their room. A room with
+     * upcoming bookings cannot be deactivated. The exclusive row lock makes this check race-free:
+     * bookings in progress hold a shared lock on the room, so this waits for them to commit and then
+     * counts them; new bookings wait until the deactivation is committed and then see an inactive room.
+     */
     @Transactional
     public void deactivate(long id) {
-        find(id).deactivate();
+        Room room = findForUpdate(id);
+        long upcoming = rooms.countFutureActiveBookings(id, clock.instant());
+        if (upcoming > 0) {
+            throw ApiException.conflict(
+                    "ROOM_HAS_FUTURE_BOOKINGS",
+                    "Room " + room.getName() + " has " + upcoming + " upcoming booking(s); cancel them first");
+        }
+        room.deactivate();
     }
 
     @Transactional
@@ -79,6 +95,10 @@ public class RoomService {
 
     private Room find(long id) {
         return rooms.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    private Room findForUpdate(long id) {
+        return rooms.findByIdForUpdate(id).orElseThrow(() -> notFound(id));
     }
 
     private void ensureNameFree(String name, Long excludeId) {
