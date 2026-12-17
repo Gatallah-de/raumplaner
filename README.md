@@ -39,6 +39,12 @@ Session cookie plus CSRF token, designed for the Next.js frontend on the same or
 Passwords are stored as BCrypt hashes (cost 12). Errors use RFC 9457 Problem Details with a `code`,
 e.g. `{"status": 401, "code": "INVALID_CREDENTIALS", "detail": "Invalid email or password"}`.
 
+In the frontend, `src/lib/api.ts` does all of this: it reads the cookie, sends the header, fetches
+a token when there is none, retries once if the token was stale, and turns every failure (backend
+error, unexpected response, server unreachable) into one `ApiError` with `code`, message and field
+errors. Who is logged in comes only from `GET /api/auth/me`; hiding pages in the UI is for
+convenience, the backend checks every request.
+
 ## Tests
 
 ```bash
