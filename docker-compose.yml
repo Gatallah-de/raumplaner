@@ -1,4 +1,5 @@
-# M0: database only. Backend and frontend containers are added in M8.
+# The whole app: docker compose up --build, then open http://localhost:8000 (APP_PORT in .env).
+# For local development, start only the database: docker compose up -d postgres
 services:
   postgres:
     image: postgres:17-alpine
@@ -7,7 +8,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-raumplaner}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"   # local only; change POSTGRES_PORT if 5432 is taken
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"   # local only, for development; change POSTGRES_PORT if 5432 is taken
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -15,6 +16,53 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-raumplaner}
+      DB_USER: ${POSTGRES_USER:-raumplaner}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health/readiness > /dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://backend:8080
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/login > /dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  proxy:
+    image: nginx:stable-alpine
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:80"   # the only way in
+    depends_on:
+      frontend:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   postgres_data:

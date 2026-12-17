@@ -6,6 +6,9 @@ import type { NextConfig } from "next";
 const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8080";
 
 const nextConfig: NextConfig = {
+  // Self-contained server for the Docker image (see Dockerfile). Only there: on Windows it needs
+  // permission to create symlinks, which local builds should not depend on.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

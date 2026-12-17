@@ -8,7 +8,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import java.time.Duration;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 class AuthController {
 
     private final AuthService authService;
+    private final LoginThrottle loginThrottle;
     private final UserRepository users;
     private final AuthenticationManager authenticationManager;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
@@ -39,11 +42,13 @@ class AuthController {
 
     AuthController(
             AuthService authService,
+            LoginThrottle loginThrottle,
             UserRepository users,
             AuthenticationManager authenticationManager,
             SessionAuthenticationStrategy sessionAuthenticationStrategy,
             SecurityContextRepository securityContextRepository) {
         this.authService = authService;
+        this.loginThrottle = loginThrottle;
         this.users = users;
         this.authenticationManager = authenticationManager;
         this.sessionAuthenticationStrategy = sessionAuthenticationStrategy;
@@ -59,8 +64,27 @@ class AuthController {
     @PostMapping("/login")
     UserResponse login(
             @Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
-        Authentication authentication = authenticationManager.authenticate(
-                UsernamePasswordAuthenticationToken.unauthenticated(Emails.normalize(request.email()), request.password()));
+        String email = Emails.normalize(request.email());
+        // The real client address: behind the nginx proxy, Tomcat's RemoteIpValve takes it from
+        // X-Real-IP, which nginx sets (see application.yml and deploy/nginx.conf).
+        String ip = httpRequest.getRemoteAddr();
+        loginThrottle.lockedFor(email, ip).ifPresent(remaining -> {
+            // Same answer for a locked account and a locked IP, and for unknown accounts too.
+            throw ApiException.tooManyRequests(
+                    "LOGIN_LOCKED",
+                    "Too many failed login attempts. Try again in " + minutes(remaining) + ".",
+                    remaining);
+        });
+
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    UsernamePasswordAuthenticationToken.unauthenticated(email, request.password()));
+        } catch (BadCredentialsException e) {
+            loginThrottle.recordFailure(email, ip);
+            throw e;
+        }
+        loginThrottle.recordSuccess(email);
 
         sessionAuthenticationStrategy.onAuthentication(authentication, httpRequest, httpResponse);
         SecurityContext context = contextHolder.createEmptyContext();
@@ -85,5 +109,11 @@ class AuthController {
     @GetMapping("/csrf")
     CsrfResponse csrf(CsrfToken token) {
         return new CsrfResponse(token.getHeaderName(), token.getToken());
+    }
+
+    /** "15 minutes", "1 minute" (rounded up). */
+    private static String minutes(Duration remaining) {
+        long minutes = Math.max(1, (remaining.toSeconds() + 59) / 60);
+        return minutes + (minutes == 1 ? " minute" : " minutes");
     }
 }

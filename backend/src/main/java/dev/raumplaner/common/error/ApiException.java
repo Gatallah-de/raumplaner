@@ -1,6 +1,8 @@
 package dev.raumplaner.common.error;
 
 import java.util.List;
+import java.time.Duration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
@@ -42,6 +44,15 @@ public class ApiException extends ErrorResponseException {
 
     public static ApiException unprocessable(String code, String detail) {
         return new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, code, "Rule violated", detail);
+    }
+
+    /** 429 with a Retry-After header (whole seconds, rounded up) and the same value in the body. */
+    public static ApiException tooManyRequests(String code, String detail, Duration retryAfter) {
+        ApiException ex = new ApiException(HttpStatus.TOO_MANY_REQUESTS, code, "Too Many Requests", detail);
+        long seconds = Math.max(1, (retryAfter.toMillis() + 999) / 1000);
+        ex.getHeaders().set(HttpHeaders.RETRY_AFTER, Long.toString(seconds));
+        ex.getBody().setProperty("retryAfterSeconds", seconds);
+        return ex;
     }
 
     public static ApiException forbidden(String code, String detail) {

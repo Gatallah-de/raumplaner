@@ -5,8 +5,8 @@ Spring Boot (Java 21) + PostgreSQL backend, Next.js frontend, Docker Compose.
 
 ## Origin
 
-The domain model and business rules come from an earlier team project (Jersey/JPA), used here with
-the team's permission. The architecture is new, and it avoids that project's known problems:
+The domain model and business rules come from an earlier team project (Jersey/JPA) by George
+Atallah, Tim Leuthardt, Iheb Abbassi and Jacob Hanika, used here with the team's permission. The architecture is new, and it avoids that project's known problems:
 plain-text passwords, a shared `EntityManager`, inconsistent error responses and a conflict check
 that was not safe under concurrent requests.
 
@@ -68,7 +68,7 @@ All errors use **RFC 9457 Problem Details** plus `code` and, for validation erro
 | Method | Path | Access |
 |---|---|---|
 | POST | `/api/auth/register` (always creates a STUDENT) | public |
-| POST | `/api/auth/login` · `/api/auth/logout` | public / logged in |
+| POST | `/api/auth/login` · `/api/auth/logout` – 5 failed logins for one account or from one IP within 15 min lock it for 15 min (429 `LOGIN_LOCKED`, `Retry-After`) | public / logged in |
 | GET | `/api/auth/me` | logged in |
 | GET | `/api/auth/csrf` – sets the `XSRF-TOKEN` cookie, returns header name and token | public |
 | GET | `/api/rooms?date=&from=&to=&minCapacity=&equipment=PROJECTOR,WHITEBOARD&type=` – active rooms; all filters optional; `date`+`from`+`to` (campus time, `HH:mm`) go together and keep only rooms free in that window; equipment = must have all | logged in |
@@ -81,7 +81,7 @@ All errors use **RFC 9457 Problem Details** plus `code` and, for validation erro
 | GET | `/api/admin/rooms` – all rooms, including deactivated ones | admin |
 | POST/PUT/DELETE | `/api/admin/rooms[/{id}]` (PUT replaces all fields incl. equipment; DELETE = deactivate) | admin |
 | POST | `/api/admin/rooms/{id}/reactivate` | admin |
-| GET | `/actuator/health` | public |
+| GET | `/actuator/health` – inside the Compose network only; the proxy does not forward it | public |
 
 ## Authentication
 
@@ -89,26 +89,34 @@ All errors use **RFC 9457 Problem Details** plus `code` and, for validation erro
 - Session cookie (HttpOnly, SameSite=Lax) with Spring's cookie-based CSRF token.
 - Next.js proxies `/api/*` to the backend, so the browser sees one origin and no CORS is needed.
 - Roles are enforced in URL rules and `@PreAuthorize`; ownership is checked in the service layer.
-- Demo users (student, staff, admin) are seeded only when `SEED_DEMO_DATA=true`; their passwords
-  come from the environment.
+- Login rate limiting: 5 failed attempts per account and per client IP within 15 minutes lock that
+  account or IP for 15 minutes, even for the correct password, and for unknown accounts alike (so
+  the lock reveals nothing). A success clears the account's counter, not the IP's. In memory, so
+  per backend instance and reset by a restart. The client IP comes from `X-Real-IP`, which the
+  nginx proxy overwrites and the backend trusts only from internal addresses.
+- Demo data (users for each role, five rooms, a few bookings) is seeded only when
+  `SEED_DEMO_DATA=true`; the demo password comes from the environment.
 
 ## Project structure
 
 ```
 raumplaner/
 ├─ backend/    Spring Boot, Maven, Java 21, package-by-feature
-│   └─ src/main/java/dev/raumplaner/{auth,user,room,booking,common/{error,config}}
+│   └─ src/main/java/dev/raumplaner/{auth,user,room,booking,demo,common/{error,config,validation}}
 │      src/main/resources/db/migration/V*__*.sql
-├─ frontend/   Next.js (App Router, TypeScript, Tailwind, TanStack Query)
-│   └─ src/app/{login,register,rooms,rooms/[id],bookings,admin/rooms}
-├─ docker-compose.yml · .env.example · README.md · docs/DESIGN.md · .github/workflows/ci.yml
+├─ frontend/   Next.js (App Router, TypeScript, Tailwind)
+│   ├─ src/app/{login,register,rooms/[id],bookings,admin/rooms}
+│   ├─ src/{components,lib}
+│   └─ e2e/    Playwright smoke tests
+├─ deploy/nginx.conf   the single entry point in Compose: /api/* → backend, the rest → frontend
+├─ docker-compose.yml · .env.example · README.md · LICENSE · docs/ · .github/workflows/ci.yml
 ```
 
 ## Testing
 
 - Backend: JUnit 5 with Testcontainers PostgreSQL (H2 cannot run the `EXCLUDE` constraint).
 - Frontend: Vitest + Testing Library.
-- End to end: one Playwright smoke test against the full Compose stack.
+- End to end: Playwright smoke tests against the full Compose stack, also in CI.
 
 ## Milestones
 
@@ -122,4 +130,4 @@ raumplaner/
 | M5 | Frontend auth: login/register, role-aware navigation, API client, error display | Component tests |
 | M6 | Frontend search, week view, booking form | Component tests |
 | M7 | Frontend "my bookings" and admin room screens | Component tests |
-| M8 | Full stack in Compose, seed data, Playwright smoke test, README | `docker compose up` works; e2e passes |
+| M8 | Full stack in Compose behind nginx, seed data, login rate limiting, Playwright smoke tests (also in CI), README, license | `docker compose up` works; e2e passes |

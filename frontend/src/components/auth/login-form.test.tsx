@@ -48,6 +48,20 @@ describe("LoginForm", () => {
     expect(navigation.router.replace).not.toHaveBeenCalled();
   });
 
+  it("shows the lock message after too many failed attempts", async () => {
+    setCookie("XSRF-TOKEN", "t");
+    const { fetch } = await renderWithAuth(<LoginForm next={null} />, { user: null });
+    fetch.on(
+      "POST /api/auth/login",
+      problem(429, "LOGIN_LOCKED", "Too many failed login attempts. Try again in 15 minutes."),
+    );
+
+    await fillAndSubmit("student@example.com", "right password");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many failed login attempts. Try again in 15 minutes.");
+    expect(navigation.router.replace).not.toHaveBeenCalled();
+  });
+
   it("shows field errors at their fields", async () => {
     setCookie("XSRF-TOKEN", "t");
     const { fetch } = await renderWithAuth(<LoginForm next={null} />, { user: null });

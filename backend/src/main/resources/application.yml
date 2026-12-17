@@ -24,6 +24,14 @@ server:
         http-only: true
         same-site: lax
         secure: ${COOKIE_SECURE:false}
+  # The client IP comes from X-Real-IP, but only when the request comes from an internal address
+  # (Tomcat's default list: 10/8, 172.16/12, 192.168/16, 127/8, ...), i.e. the nginx proxy in
+  # Docker Compose, which overwrites that header with the real address.
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      remote-ip-header: x-real-ip
+      protocol-header: x-forwarded-proto
 
 management:
   endpoints:
@@ -39,6 +47,9 @@ raumplaner:
   campus-zone: Europe/Berlin
   bcrypt-strength: 12
   cookie-secure: ${COOKIE_SECURE:false}
+  login:
+    max-failures: 5          # failed logins per account and per client IP ...
+    lock-duration: 15m       # ... within this time lock that account/IP for this long
   booking:
     opens-at: "07:00"        # campus time
     closes-at: "22:00"

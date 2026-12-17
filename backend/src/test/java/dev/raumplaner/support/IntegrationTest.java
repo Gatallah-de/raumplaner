@@ -2,6 +2,7 @@ package dev.raumplaner.support;
 
 import dev.raumplaner.TestcontainersConfiguration;
 import dev.raumplaner.auth.AuthUser;
+import dev.raumplaner.auth.LoginThrottle;
 import dev.raumplaner.user.Role;
 import dev.raumplaner.user.User;
 import dev.raumplaner.user.UserRepository;
@@ -55,9 +56,13 @@ public abstract class IntegrationTest {
     @Autowired
     protected MutableClock clock;
 
+    @Autowired
+    protected LoginThrottle loginThrottle;
+
     @BeforeEach
     void cleanDatabase() {
         clock.set(NOW);
+        loginThrottle.reset();
         String tables = jdbc.queryForObject(
                 """
                 SELECT string_agg(format('%%I', tablename), ', ')
